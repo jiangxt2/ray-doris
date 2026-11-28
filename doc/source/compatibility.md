@@ -8,7 +8,7 @@ myst:
 
 # Compatibility
 
-The package dependency accepts `ray[data]>=2.57.0,<2.60`. Ray marks `ReadTask` as DeveloperAPI, so each new Ray minor must pass the compatibility matrix before the upper bound advances.
+The package requires `ray[data]>=2.57.0`. Ray marks `ReadTask` as DeveloperAPI; CI checks selected releases and the latest stable release. Versions outside the matrix must satisfy the same Ray API contracts.
 
 ## Review the tested matrix
 
@@ -19,6 +19,7 @@ Continuous integration covers these combinations:
 | 3.11 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
 | 3.12 | 2.58.0 | Unit, documented/public contracts, and previous-minor public contract regression |
 | 3.12 | 2.59.0 | Unit, documented/public contracts, and required Doris 4.0.6 read/write integration tests |
+| 3.12 | 2.60.0 | Unit, documented/public contracts, and required Doris 4.0.6 read/write integration tests |
 | 3.13 | 2.59.0 | Unit, documented/public contracts, package installation, and import tests |
 
 The optional distributed suite uses Python 3.12, Ray 2.59.0, and Doris 4.0.6. It runs one Ray head
@@ -38,7 +39,7 @@ are DeveloperAPI alpha despite their public import path. The
 
 The experimental `auto_native_read=True` optimization is a separate opt-in profile whose
 eligibility uses structured metadata and public reader capabilities, without an exact
-Doris/Ray patch whitelist. The Ray package window remains `>=2.57.0,<2.60`.
+Doris/Ray patch whitelist. The Ray package requirement remains `>=2.57.0`.
 Its real Doris integration baselines are 4.0.6 and 3.0.6.2 with Ray 2.59.0;
 these are tested targets, not minimum Doris versions. It uses structured Doris metadata,
 independent plain-Thrift HMS access and native Ray Parquet reads from HDFS/S3.
@@ -117,9 +118,8 @@ between Doris counters and Ray `WriteResult.num_rows`/`size_bytes`, and the zero
 The compatibility layer requires the `ReadTask` constructor to accept a schema, and the package dependency starts at Ray 2.57.0. It passes `per_task_row_limit` only when the installed constructor supports that argument.
 
 Datasource construction also checks the installed Ray release before any Doris network request.
-It accepts final releases in `>=2.57.0,<2.60` and local rebuild suffixes such as
-`2.59.0+vendor.1`. Release candidates, development builds, and post-release builds aren't
-supported.
+It checks that the installed version meets `>=2.57.0`, including PEP 440 version ordering.
+The compatibility matrix identifies the releases covered by CI.
 
 Advanced keyword support in `ray.data.read_datasource()` belongs to the installed Ray version. The convenience function exposes the cross-version arguments validated by this project: `concurrency`, `override_num_blocks`, and `ray_remote_args`.
 

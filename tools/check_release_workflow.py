@@ -48,6 +48,15 @@ def release_policy_failures(ci_workflow: str, release_workflow: str) -> tuple[st
     integration_job = _job(ci_workflow, "integration")
     compose = "docker compose -f tests/integration/docker-compose.yml"
     require(
+        'ray: ["2.59.0", "2.60.0"]' in integration_job
+        and '"ray[data]==${{ matrix.ray }}"' in integration_job,
+        "CI integration must test Ray 2.59.0 and 2.60.0",
+    )
+    require(
+        "name: doris-it-log-ray-${{ matrix.ray }}" in integration_job,
+        "CI integration artifacts must be distinct for each Ray version",
+    )
+    require(
         f"{compose} build fe" in integration_job,
         "CI integration must build the Doris FE image exactly once before startup",
     )

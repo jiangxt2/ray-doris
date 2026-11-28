@@ -13,7 +13,7 @@ extension interfaces and Doris public protocols. Ray owns distributed scheduling
 execution. Doris owns query semantics, tablet pruning, storage replicas, and Stream Load table
 semantics. The connector owns validation, protocol coordination, schema consistency, and failure
 classification. Ray marks `ReadTask` as DeveloperAPI and has Datasink lifecycle differences across
-the supported window, so `_compat.py` and the tested dependency window contain minor-version changes.
+releases, so `_compat.py` checks required contracts and CI covers selected versions.
 
 ## Follow the module boundaries
 

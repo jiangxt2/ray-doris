@@ -274,6 +274,31 @@ def test_release_policy_requires_prebuilt_doris_integration_images(
     )
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ('ray: ["2.59.0", "2.60.0"]', 'ray: ["2.59.0"]', "must test Ray 2.59.0 and 2.60.0"),
+        (
+            'uv pip install -e ".[test,flight]" "ray[data]==${{ matrix.ray }}"',
+            'uv pip install -e ".[test,flight]" "ray[data]==2.59.0"',
+            "must test Ray 2.59.0 and 2.60.0",
+        ),
+        (
+            "name: doris-it-log-ray-${{ matrix.ray }}",
+            "name: doris-it-log",
+            "artifacts must be distinct",
+        ),
+    ],
+)
+def test_release_policy_requires_ray_integration_matrix(old: str, new: str, message: str) -> None:
+    ci_workflow, release_workflow = _workflow_sources()
+    assert old in ci_workflow
+    invalid_ci = ci_workflow.replace(old, new, 1)
+    assert any(
+        message in failure for failure in release_policy_failures(invalid_ci, release_workflow)
+    )
+
+
 def test_release_policy_rejects_compose_rebuild_during_startup() -> None:
     ci_workflow, release_workflow = _workflow_sources()
     invalid_ci = ci_workflow.replace("up -d --no-build", "up -d --build", 1)

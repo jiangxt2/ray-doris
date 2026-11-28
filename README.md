@@ -3,16 +3,16 @@
 `ray-doris` is an independent, community-maintained Apache Doris connector for Ray Data. It plans reads with
 Doris FE's `_query_plan` endpoint, streams each tablet group through the MySQL protocol
 or Arrow Flight SQL, and writes bounded batches through Doris HTTP Stream Load. The implementation uses Ray's documented Datasource and Datasink extension APIs and never
-imports `ray.data._internal`. Ray marks `ReadTask` as DeveloperAPI, so the supported Ray window is
-intentionally bounded and tested by minor release.
+imports `ray.data._internal`. Ray marks `ReadTask` as DeveloperAPI, so CI tests selected Ray releases.
 
-The tested compatibility window is:
+The CI compatibility matrix is:
 
 | Python | Ray | Verification |
 |---|---|---|
 | 3.11 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
 | 3.12 | 2.58.0 | Unit and documented/public contracts for the previous minor |
 | 3.12 | 2.59.0 | Unit, documented/public contracts, and Doris 4.0.6 required IT |
+| 3.12 | 2.60.0 | Unit, documented/public contracts, and Doris 4.0.6 required IT |
 | 3.13 | 2.59.0 | Unit, documented/public contracts, package installation, and import tests |
 
 Doris 4.0.6 is the fixed compatibility target for both required and opt-in distributed integration
@@ -68,11 +68,10 @@ Native reads do not guarantee a performance improvement.
 
 The package requires Python 3.11 or newer. Flight SQL requires the optional Flight extra.
 
-The package accepts `ray[data]>=2.57.0,<2.60`. The runtime guard supports final releases in that
-window and local rebuild suffixes such as `2.59.0+vendor.1`; release candidates, development
-builds, and post-release builds aren't supported. Flight SQL and `transport="auto"` are
+The package requires `ray[data]>=2.57.0`; CI also checks the latest stable release. Releases
+outside the matrix must satisfy the same Ray API contracts. Flight SQL and `transport="auto"` are
 experimental; the MySQL protocol is the only production-candidate transport. Datasource
-construction rejects an unsupported Ray release before opening a Doris connection.
+construction checks the minimum Ray version before opening a Doris connection.
 
 ## Quick start
 

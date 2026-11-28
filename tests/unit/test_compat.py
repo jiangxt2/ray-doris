@@ -19,6 +19,8 @@ def metadata() -> BlockMetadata:
         ("2.57.0", True),
         ("2.58.0", True),
         ("2.59.0+vendor.1", True),
+        ("2.60.0", False),
+        ("3.0.0rc1", False),
     ],
 )
 def test_native_predicate_capability_gate(monkeypatch, version, supported) -> None:
@@ -32,7 +34,18 @@ def read_fn() -> Iterable[pa.Table]:
 
 @pytest.mark.parametrize(
     "version",
-    ["2.57.0", "2.58.0", "2.58.99", "2.59.0", "2.59.0+vendor.1", "2.58.0+vendor.1"],
+    [
+        "2.57.0",
+        "2.58.0",
+        "2.58.99",
+        "2.59.0",
+        "2.59.0+vendor.1",
+        "2.58.0+vendor.1",
+        "2.60.0",
+        "3.0.0",
+        "2.58.0.dev0",
+        "2.58.0.post1",
+    ],
 )
 def test_supported_ray_version_window(monkeypatch, version) -> None:
     monkeypatch.setattr(_compat, "_RAY_VERSION", version)
@@ -46,17 +59,14 @@ def test_supported_ray_version_window(monkeypatch, version) -> None:
         "2.56.1",
         "2.56.99",
         "2.49.2rc1",
-        "2.58.0.dev0",
-        "2.58.0.post1",
+        "2.57.0rc1",
         "2.58.0garbage",
-        "2.60.0",
-        "3.0.0",
         "unknown",
     ],
 )
 def test_unsupported_ray_version_fails_fast(monkeypatch, version) -> None:
     monkeypatch.setattr(_compat, "_RAY_VERSION", version)
-    with pytest.raises(DorisConfigurationError, match=r">=2\.57\.0,<2\.60"):
+    with pytest.raises(DorisConfigurationError, match=r">=2\.57\.0"):
         _compat.ensure_supported_ray_version()
 
 
@@ -108,7 +118,7 @@ def test_make_read_task_rejects_signature_without_schema(monkeypatch) -> None:
         return None
 
     monkeypatch.setattr(_compat, "ReadTask", read_task)
-    with pytest.raises(DorisConfigurationError, match=r"ReadTask.*>=2\.57\.0,<2\.60"):
+    with pytest.raises(DorisConfigurationError, match=r"ReadTask.*>=2\.57\.0"):
         _compat.make_read_task(read_fn, metadata(), pa.schema([]), None)
 
 
@@ -145,6 +155,8 @@ def test_make_read_task_does_not_retry_internal_type_error(monkeypatch) -> None:
         ("2.58.0+vendor.1", True),
         ("2.58.1", False),
         ("2.59.1", False),
+        ("2.60.0", False),
+        ("3.0.0rc1", False),
     ],
 )
 def test_projection_gate_requires_verified_release_and_public_signature(

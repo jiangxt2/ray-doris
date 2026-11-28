@@ -32,6 +32,8 @@ jobs:
             ray: "2.58.0"
           - python: "3.12"
             ray: "2.59.0"
+          - python: "3.12"
+            ray: "2.60.0"
           - python: "3.13"
             ray: "2.59.0"
     steps:
@@ -52,6 +54,27 @@ jobs:
           print('pyarrow=' + version('pyarrow'));
           print('typing-extensions=' + version('typing-extensions'))"
       - run: .venv/bin/python -m pytest tests/unit tests/contract --cov=ray_doris --cov-report=term-missing
+
+  latest-ray:
+    name: Python 3.12 / latest stable Ray
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.candidate_sha || github.sha }}
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.12"
+      - run: uv venv --python 3.12
+      - run: uv pip install 'ray[data]'
+      - name: Install project with the latest Ray pinned
+        run: |
+          ray_version="$(.venv/bin/python -c 'import importlib.metadata; print(importlib.metadata.version("ray"))')"
+          echo "Testing Ray ${ray_version}"
+          uv pip install -e '.[test,iceberg]' "ray[data]==${ray_version}"
+      - run: .venv/bin/python -m pytest tests/unit tests/contract
 
   quality:
     name: Static quality
@@ -131,9 +154,13 @@ jobs:
             README.md CONTRIBUTING.md SECURITY.md release-notes doc/source
 
   integration:
-    name: Doris 4.0.6 integration
+    name: Doris 4.0.6 / Ray ${{ matrix.ray }} integration
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        ray: ["2.59.0", "2.60.0"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,7 +170,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv venv --python 3.12
-      - run: uv pip install -e ".[test,flight]" "ray[data]==2.59.0"
+      - run: uv pip install -e ".[test,flight]" "ray[data]==${{ matrix.ray }}"
       - name: Build Doris FE test image
         run: >-
           env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY
@@ -169,7 +196,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: doris-it-log
+          name: doris-it-log-ray-${{ matrix.ray }}
           path: doris-it.log
       - name: Stop Doris
         if: always()
