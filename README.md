@@ -93,10 +93,10 @@ print(dataset.schema())
 print(dataset.take(5))
 ```
 
-On Ray 2.58.0 and 2.59.0, a later `dataset.select_columns(...)` can automatically
+When Ray provides the required projection interfaces, a later `dataset.select_columns(...)` can
 prune the columns queried from Doris. Explicit `columns` remains the initial
-visible-column boundary. Other accepted Ray releases keep the existing behavior
-and require explicit `columns` to reduce the scan. See the
+visible-column boundary. If those interfaces are unavailable, explicit `columns`
+can reduce the scan. See the
 [projection guide](doc/source/user-guide/read-data.md#project-columns) for filter,
 clone, and empty-projection behavior.
 
@@ -110,7 +110,7 @@ with the filter. A complex expression such as
 a subquery can be executed through the configured single-task fallback, but it cannot use tablet
 parallelism.
 
-On Ray 2.57, 2.58, and 2.59, native `Dataset.filter(expr=...)` predicates can also reach
+When Ray provides the required predicate interfaces, native `Dataset.filter(expr=...)` predicates can reach
 Doris through the V1 datasource hooks. The first supported subset contains in-range signed
 integer comparisons, boolean equality, null checks on these types, and complete `AND`/`OR`/`NOT`
 combinations. Other expressions remain Ray filters. MySQL binds native values; HTTP planning

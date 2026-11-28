@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from typing import Iterable
 from unittest.mock import Mock
 
@@ -13,19 +14,71 @@ def metadata() -> BlockMetadata:
     return BlockMetadata(num_rows=None, size_bytes=None, exec_stats=None, input_files=None)
 
 
-@pytest.mark.parametrize(
-    "version, supported",
-    [
-        ("2.57.0", True),
-        ("2.58.0", True),
-        ("2.59.0+vendor.1", True),
-        ("2.60.0", False),
-        ("3.0.0rc1", False),
-    ],
-)
-def test_native_predicate_capability_gate(monkeypatch, version, supported) -> None:
+@pytest.fixture
+def predicate_hooks(monkeypatch):
+    class PredicateSource:
+        def supports_predicate_pushdown(self):
+            return False
+
+        def get_current_predicate(self):
+            return None
+
+        def apply_predicate(self, predicate_expr):
+            return self
+
+    monkeypatch.setattr(_compat, "Datasource", PredicateSource)
+    return PredicateSource
+
+
+@pytest.mark.parametrize("version", ["2.57.0", "2.60.0", "3.0.0rc1"])
+def test_native_predicate_capability_depends_on_public_hooks(
+    monkeypatch, predicate_hooks, version
+) -> None:
     monkeypatch.setattr(_compat, "_RAY_VERSION", version)
-    assert _compat.supports_native_predicates() is supported
+    assert _compat.supports_native_predicates()
+    monkeypatch.setattr(predicate_hooks, "apply_predicate", lambda self, wrong: self)
+    assert _compat.supports_native_predicates()
+    monkeypatch.setattr(predicate_hooks, "apply_predicate", lambda self, value, extra: self)
+    assert not _compat.supports_native_predicates()
+    monkeypatch.delattr(predicate_hooks, "apply_predicate")
+    assert not _compat.supports_native_predicates()
+
+
+def test_native_predicate_capability_requires_expression_nodes(
+    monkeypatch, predicate_hooks
+) -> None:
+    monkeypatch.setattr(_compat, "import_module", lambda name: object())
+    assert not _compat.supports_native_predicates()
+
+
+def test_native_predicate_capability_requires_operations(monkeypatch, predicate_hooks) -> None:
+    nodes = SimpleNamespace(
+        BinaryExpr=type("BinaryExpr", (), {}),
+        ColumnExpr=type("ColumnExpr", (), {}),
+        LiteralExpr=type("LiteralExpr", (), {}),
+        UnaryExpr=type("UnaryExpr", (), {}),
+        Operation=type("Operation", (), {}),
+    )
+    monkeypatch.setattr(_compat, "import_module", lambda name: nodes)
+    assert not _compat.supports_native_predicates()
+
+
+def test_missing_expression_module_disables_predicates(monkeypatch, predicate_hooks) -> None:
+    def missing_module(name):
+        raise ModuleNotFoundError(name=name)
+
+    monkeypatch.setattr(_compat, "import_module", missing_module)
+    assert not _compat.supports_native_predicates()
+
+
+def test_unrelated_expression_import_error_is_not_suppressed(monkeypatch, predicate_hooks) -> None:
+    def missing_dependency(name):
+        raise ModuleNotFoundError(name="other_dependency")
+
+    monkeypatch.setattr(_compat, "import_module", missing_dependency)
+    with pytest.raises(ModuleNotFoundError) as error:
+        _compat.supports_native_predicates()
+    assert error.value.name == "other_dependency"
 
 
 def read_fn() -> Iterable[pa.Table]:
@@ -145,23 +198,8 @@ def test_make_read_task_does_not_retry_internal_type_error(monkeypatch) -> None:
     assert calls == 1
 
 
-@pytest.mark.parametrize(
-    ("version", "enabled"),
-    [
-        ("2.49.2", False),
-        ("2.57.0", False),
-        ("2.58.0", True),
-        ("2.59.0", True),
-        ("2.58.0+vendor.1", True),
-        ("2.58.1", False),
-        ("2.59.1", False),
-        ("2.60.0", False),
-        ("3.0.0rc1", False),
-    ],
-)
-def test_projection_gate_requires_verified_release_and_public_signature(
-    monkeypatch, version, enabled
-) -> None:
+@pytest.mark.parametrize("version", ["2.57.0", "2.60.0", "3.0.0rc1"])
+def test_projection_capability_requires_public_signature(monkeypatch, version) -> None:
     class ProjectionSource:
         def supports_projection_pushdown(self):
             return False
@@ -172,10 +210,20 @@ def test_projection_gate_requires_verified_release_and_public_signature(
         def apply_projection(self, projection_map):
             return self
 
+    class Accessor:
+        def select(self, columns):
+            return columns
+
     monkeypatch.setattr(_compat, "Datasource", ProjectionSource)
+    monkeypatch.setattr(_compat, "BlockAccessor", Accessor)
     monkeypatch.setattr(_compat, "_RAY_VERSION", version)
-    assert _compat.supports_projection_pushdown() is enabled
+    assert _compat.supports_projection_pushdown()
+    monkeypatch.delattr(Accessor, "select")
+    assert not _compat.supports_projection_pushdown()
+    monkeypatch.setattr(Accessor, "select", lambda self, columns: columns, raising=False)
     monkeypatch.setattr(ProjectionSource, "apply_projection", lambda self, changed: self)
+    assert _compat.supports_projection_pushdown()
+    monkeypatch.setattr(ProjectionSource, "apply_projection", lambda self, value, extra: self)
     assert not _compat.supports_projection_pushdown()
     monkeypatch.delattr(ProjectionSource, "apply_projection")
     assert not _compat.supports_projection_pushdown()

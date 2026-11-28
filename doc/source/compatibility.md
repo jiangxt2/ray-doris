@@ -30,7 +30,7 @@ that distributed evidence or stable/production readiness.
 The enterprise-candidate profile uses the minimum-privilege MySQL reader; Flight remains an
 experimental regression path.
 
-Native V1 predicate filtering is enabled on Ray 2.57, 2.58, and 2.59. Public Dataset contract tests cover accepted
+Native V1 predicate filtering is enabled when the required public Ray interfaces are available. Public Dataset contract tests cover accepted
 predicates, rejected residuals, source branches, projections, and limits. The expression classes
 are DeveloperAPI alpha despite their public import path. The
 [reading guide](user-guide/read-data.md#use-native-dataset-predicates) lists the supported subset.
@@ -99,11 +99,9 @@ Flight SQL requires the optional Arrow Database Connectivity (ADBC) Flight SQL d
 
 `ray-doris` uses Ray's documented Datasource extension interfaces and doesn't import `ray.data._internal` modules. Ray documents `ReadTask` as DeveloperAPI, not a minor-version-stable public API.
 
-Automatic V1 column pruning is enabled only on verified final Ray 2.58.0
-and 2.59.0 releases, including accepted local build suffixes, with matching
-public hook signatures. Other versions in the dependency window retain their
-existing behavior; use explicit `columns` to prune their scans. This feature
-does not narrow the installation range. Native empty projections use the
+Automatic V1 column pruning is enabled when the required public Ray hooks and
+block-selection interface are available. Otherwise use explicit `columns` to
+prune scans. Native empty projections use the
 documented `BlockAccessor` DeveloperAPI, whose compatibility is tested alongside
 the datasource hooks. No private Ray module is imported.
 

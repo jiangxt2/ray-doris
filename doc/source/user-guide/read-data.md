@@ -103,7 +103,7 @@ dataset = read_doris(
 
 The list must be non-empty and can't contain duplicates. Schema discovery rejects a projected name that Doris metadata doesn't return.
 
-On verified Ray 2.58.0 and 2.59.0 releases, Dataset column selections can also
+When Ray provides the required projection interfaces, Dataset column selections can also
 prune the Doris scan automatically:
 
 ```python
@@ -136,10 +136,9 @@ batches, so this case does not reduce Doris column transfer. Public
 `read_doris(columns=[])` remains invalid. An empty materialized Datasource read
 may have unknown schema, as it does without this optimization.
 
-Automatic column pruning is disabled on other accepted Ray versions, including
-unverified patch releases. Explicit `columns` works throughout the supported
-window. The version gate also checks the public hook signatures before enabling
-the optimization.
+Automatic column pruning requires Ray's public projection hooks and block-selection
+interface. When those interfaces are unavailable, explicit `columns` still limits
+the scan.
 
 ## Apply a trusted filter
 
@@ -161,7 +160,7 @@ For internal tables, Doris uses the filter during `_query_plan`, so predicate pr
 
 ## Use native Dataset predicates
 
-On Ray 2.57, 2.58, and 2.59, use expressions from `ray.data.expressions` to filter a Dataset:
+When Ray provides the required predicate interfaces, use expressions from `ray.data.expressions` to filter a Dataset:
 
 ```python
 from ray.data.expressions import col
@@ -179,8 +178,8 @@ functions remain in Ray. Use the explicit trusted SQL `filter` for other Doris e
 Ray may split its own convertible conjuncts from a residual filter. The connector never drops an
 unsupported child: it returns the original datasource to preserve Ray's Filter. Column names and
 types are checked against the visible output schema before acceptance; missing columns keep Ray's
-normal error behavior. The expression nodes are DeveloperAPI alpha, so native predicate support is limited
-to the verified Ray minors. Earlier supported Ray versions retain their existing reads.
+normal error behavior. The expression nodes are DeveloperAPI alpha; the connector checks the
+required public hooks and nodes before enabling native predicate support.
 
 Accepted predicates are combined with the existing trusted SQL filter using parenthesized AND.
 MySQL scan values use parameter binding. HTTP query planning and Flight use validated integer and

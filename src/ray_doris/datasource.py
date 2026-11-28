@@ -173,7 +173,7 @@ class DorisDatasource(Datasource):
         return None
 
     def supports_predicate_pushdown(self) -> bool:
-        """Advertise the verified public V1 predicate contract without network I/O."""
+        """Advertise the available public V1 predicate contract without network I/O."""
         return self._config.snapshot_id is None and supports_native_predicates()
 
     def apply_predicate(self, predicate_expr: Any) -> DorisDatasource:
@@ -203,7 +203,7 @@ class DorisDatasource(Datasource):
         return clone
 
     def supports_projection_pushdown(self) -> bool:
-        """Advertise only the Ray releases with verified projection contracts."""
+        """Advertise the available public V1 projection contract."""
         return self._config.snapshot_id is None and supports_projection_pushdown()
 
     def get_projection_map(self) -> Optional[Dict[str, str]]:
