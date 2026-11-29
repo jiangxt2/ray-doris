@@ -179,8 +179,8 @@ def test_datasink_rejects_signature_without_schema(monkeypatch: pytest.MonkeyPat
 def test_datasink_rejects_unsupported_ray_before_empty_write_can_skip_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(_compat, "_RAY_VERSION", "2.60.0")
-    with pytest.raises(DorisConfigurationError, match=r">=2\.57\.0,<2\.60"):
+    monkeypatch.setattr(_compat, "_RAY_VERSION", "2.56.1")
+    with pytest.raises(DorisConfigurationError, match=r">=2\.57\.0"):
         DorisDatasink(_connection(), DorisTable("db", "table"))
 
 

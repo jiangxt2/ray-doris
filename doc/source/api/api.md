@@ -12,8 +12,8 @@ This page documents the curated public package surface. Signatures and docstring
 
 The connector uses Ray's documented Datasource and Datasink extension interfaces without importing
 `ray.data._internal`. Ray classifies `ReadTask` as DeveloperAPI, and Datasink lifecycle callbacks
-changed across the supported Ray window, so compatibility is limited to the tested Ray minor
-matrix. MySQL is the production-candidate read transport; Flight SQL and `auto` are experimental.
+changed across Ray releases, so CI verifies selected versions in the compatibility matrix.
+MySQL is the production-candidate read transport; Flight SQL and `auto` are experimental.
 
 For the enterprise-candidate MySQL profile, use `password_env` rather than a literal password,
 strict MySQL TLS in `client_kwargs`, HTTPS with `http_ca_file`, an explicit

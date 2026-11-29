@@ -61,8 +61,8 @@ their existing planning behavior. Ray output blocks do not multiply that externa
 ## Review the experimental boundary
 
 Eligibility is determined by metadata and reader capabilities, without an exact
-Doris or Ray patch-version whitelist. The package's Ray installation window
-remains `>=2.57.0,<2.60`. The real Doris integration targets are 4.0.6 and
+Doris or Ray patch-version whitelist. The package's Ray requirement
+remains `>=2.57.0`. The real Doris integration targets are 4.0.6 and
 3.0.6.2 with Python 3.12 and Ray 2.59.0. These are test baselines, not minimum
 Doris releases. A different Doris release can qualify when the same contracts
 are available; this does not certify every deployment or authentication provider.

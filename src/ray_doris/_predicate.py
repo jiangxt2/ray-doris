@@ -15,7 +15,7 @@ from ray_doris._sql import quote_identifier
 def compile_predicate(expr: Any, schema: pa.Schema) -> Optional[DorisPredicate]:
     """Return None unless the complete expression has equivalent Doris semantics.
 
-    Import DeveloperAPI expression nodes only after the compatibility gate. No
+    Import DeveloperAPI expression nodes only after the capability check. No
     expression text, private visitor, or Arrow expression string is parsed.
     """
     nodes = import_module("ray.data.expressions")

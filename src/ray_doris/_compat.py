@@ -4,38 +4,44 @@ from __future__ import annotations
 
 import inspect
 import logging
-import re
+from importlib import import_module
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 import pyarrow as pa
 import ray
+from packaging.version import InvalidVersion, Version
 from ray.data.block import BlockAccessor, BlockMetadata
 from ray.data.datasource import Datasink, Datasource, ReadTask
 from ray.data.datasource.partitioning import Partitioning, PartitionStyle
 
 from ray_doris._errors import DorisConfigurationError, _NativeReadNotApplicableError
 
-_MIN_RAY_VERSION = (2, 57, 0)
-_MAX_RAY_VERSION = (2, 60, 0)
+_MIN_RAY_VERSION = Version("2.57.0")
 _RAY_VERSION = ray.__version__
-_FINAL_RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:\+[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*)?$")
-_PROJECTION_RELEASES = {(2, 58, 0), (2, 59, 0)}
 logger = logging.getLogger(__name__)
 
 
-def supports_projection_pushdown() -> bool:
-    """Enable projection only for releases with verified public read contracts."""
-    if _parse_final_release(_RAY_VERSION) not in _PROJECTION_RELEASES:
+def _accepts_positional(method: Any, count: int) -> bool:
+    if not callable(method):
         return False
-    for name, parameters in (
-        ("supports_projection_pushdown", ("self",)),
-        ("get_projection_map", ("self",)),
-        ("apply_projection", ("self", "projection_map")),
+    try:
+        inspect.signature(method).bind(*([None] * count))
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def supports_projection_pushdown() -> bool:
+    """Check the public projection and block selection interfaces."""
+    for name, count in (
+        ("supports_projection_pushdown", 1),
+        ("get_projection_map", 1),
+        ("apply_projection", 2),
     ):
         method = getattr(Datasource, name, None)
-        if not callable(method) or tuple(inspect.signature(method).parameters) != parameters:
+        if not _accepts_positional(method, count):
             return False
-    return tuple(inspect.signature(BlockAccessor.select).parameters) == ("self", "columns")
+    return _accepts_positional(getattr(BlockAccessor, "select", None), 2)
 
 
 def project_empty_block(block: pa.Table) -> pa.Table:
@@ -45,14 +51,16 @@ def project_empty_block(block: pa.Table) -> pa.Table:
 
 
 def ensure_supported_ray_version() -> None:
-    """Reject Ray releases outside the compatibility matrix before network access."""
-    match = _FINAL_RELEASE.fullmatch(_RAY_VERSION)
-    release = tuple(int(part) for part in match.groups()) if match is not None else ()
-    if not _MIN_RAY_VERSION <= release < _MAX_RAY_VERSION:
+    """Require the package's minimum Ray version before network access."""
+    try:
+        release = Version(_RAY_VERSION)
+    except InvalidVersion as exc:
         raise DorisConfigurationError(
-            "ray-doris supports final Ray releases >=2.57.0,<2.60; "
-            "PEP 440 local build suffixes are allowed, but prerelease and post-release builds "
-            f"are unsupported; found Ray {_RAY_VERSION!r}"
+            f"Ray >=2.57.0 required; invalid version {_RAY_VERSION!r}"
+        ) from exc
+    if release < _MIN_RAY_VERSION:
+        raise DorisConfigurationError(
+            f"ray-doris requires Ray >=2.57.0; found Ray {_RAY_VERSION!r}"
         )
 
 
@@ -171,8 +179,8 @@ def make_read_task(
     kwargs: dict[str, Any] = {"read_fn": read_fn, "metadata": metadata}
     if "schema" not in parameters:
         raise DorisConfigurationError(
-            "installed Ray ReadTask lacks required schema support within the final "
-            "Ray >=2.57.0,<2.60 compatibility window"
+            "installed Ray ReadTask lacks required schema support within the "
+            "Ray >=2.57.0 dependency range"
         )
     kwargs["schema"] = schema
     if "per_task_row_limit" in parameters:
@@ -184,17 +192,44 @@ def make_read_task(
     return ReadTask(**kwargs)
 
 
-def _parse_final_release(version: str) -> tuple[int, int, int]:
-    match = _FINAL_RELEASE.fullmatch(version)
-    if match is None:
-        raise DorisConfigurationError(f"unsupported Ray release format: {version!r}")
-    return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
-
-
 def supports_native_predicates() -> bool:
-    """Enable only Ray minors with verified V1 expression and rejection contracts."""
+    """Check the public predicate hooks and expression nodes used by the compiler."""
     ensure_supported_ray_version()
-    return (2, 57, 0) <= _parse_final_release(_RAY_VERSION) < (2, 60, 0)
+    for name, count in (
+        ("supports_predicate_pushdown", 1),
+        ("get_current_predicate", 1),
+        ("apply_predicate", 2),
+    ):
+        method = getattr(Datasource, name, None)
+        if not _accepts_positional(method, count):
+            return False
+    try:
+        nodes = import_module("ray.data.expressions")
+    except ModuleNotFoundError as exc:
+        if exc.name == "ray.data.expressions":
+            return False
+        raise
+    if not all(
+        isinstance(getattr(nodes, name, None), type)
+        for name in ("BinaryExpr", "ColumnExpr", "LiteralExpr", "Operation", "UnaryExpr")
+    ):
+        return False
+    return all(
+        hasattr(nodes.Operation, name)
+        for name in (
+            "EQ",
+            "NE",
+            "LT",
+            "LE",
+            "GT",
+            "GE",
+            "AND",
+            "OR",
+            "NOT",
+            "IS_NULL",
+            "IS_NOT_NULL",
+        )
+    )
 
 
 def validate_datasink_signature() -> None:

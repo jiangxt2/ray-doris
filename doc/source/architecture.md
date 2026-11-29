@@ -13,7 +13,7 @@ extension interfaces and Doris public protocols. Ray owns distributed scheduling
 execution. Doris owns query semantics, tablet pruning, storage replicas, and Stream Load table
 semantics. The connector owns validation, protocol coordination, schema consistency, and failure
 classification. Ray marks `ReadTask` as DeveloperAPI and has Datasink lifecycle differences across
-the supported window, so `_compat.py` and the tested dependency window contain minor-version changes.
+releases, so `_compat.py` checks required contracts and CI covers selected versions.
 
 ## Follow the module boundaries
 
@@ -58,7 +58,7 @@ The trusted `query` path constructs one task without planning SQL. Its worker se
 to Doris, derives the result schema from MySQL metadata unless supplied by the caller, and streams
 bounded batches. It ignores the Ray output block-count hint to retain empty-result schemas.
 
-On the verified Ray 2.57/2.58/2.59 minors, the V1 predicate hooks accept a type-checked subset of
+When Ray provides the required interfaces, the V1 predicate hooks accept a type-checked subset of
 public expression nodes. The compiler produces immutable MySQL templates and bound values plus
 typed literal SQL for HTTP planning and Flight scans. Unsupported complete predicates return the
 same datasource instance, preserving Ray's residual Filter. Accepted predicates clone the source,
@@ -79,7 +79,7 @@ The query-plan client disables redirects and validates both HTTP failures and Do
 
 Schema and tablet IDs form one immutable planning snapshot. `get_read_tasks()` reuses it when Ray requests tasks more than once, then groups the same tablet IDs using the new parallelism hint.
 
-On verified Ray releases, public V1 projection hooks create a shallow datasource
+When Ray provides the required interfaces, public V1 projection hooks create a shallow datasource
 clone with a new immutable, ordered column configuration. A changed projection
 invalidates only the clone's planning snapshot. Existing SQL, schema mapping,
 and transport readers consume the projected configuration. The connector does

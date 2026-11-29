@@ -78,7 +78,7 @@ def test_distribution_metadata_enforces_python_minimum() -> None:
 
 def test_distribution_metadata_bounds_supported_ray_window() -> None:
     package_requirements = requires("ray-doris") or []
-    assert "ray[data]<2.60,>=2.57.0" in package_requirements
+    assert "ray[data]>=2.57.0" in package_requirements
 
 
 def test_distribution_metadata_declares_typing_extensions() -> None:

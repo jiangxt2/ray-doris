@@ -134,7 +134,7 @@ not describe an untested configuration or extension point as supported behavior.
 
 ## Compatibility
 
-Code must remain compatible with the declared `ray[data]>=2.57.0,<2.60` range and Python 3.11 or
+Code must remain compatible with the declared `ray[data]>=2.57.0` range and Python 3.11 or
 newer. Do not import modules below `ray.data._internal`. Add a unit test for
 every independently verifiable behavior, including error paths and cleanup. Unsupported Doris types
 must fail closed. Validate Datasink callback signatures and empty Dataset behavior against the

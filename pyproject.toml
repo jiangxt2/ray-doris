@@ -20,7 +20,8 @@ classifiers = [
 ]
 dependencies = [
   "PyMySQL>=1.1.1,<2",
-  "ray[data]>=2.57.0,<2.60",
+  "packaging>=20",
+  "ray[data]>=2.57.0",
   "typing-extensions>=4.12,<5",
 ]
 
