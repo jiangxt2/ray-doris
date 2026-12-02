@@ -406,9 +406,11 @@ def test_stream_load_transport_failure_preserves_send_boundary_and_redacts_trace
         if timeout
         else "password-secret payload-secret"
     )
+    request_labels = []
 
     class FailingOpener:
         def open(self, request: Any, **kwargs: object) -> object:
+            request_labels.append(request.get_header("Label"))
             request.transmission.body_started = body_started
             raise urllib.error.URLError(reason)
 
@@ -423,6 +425,9 @@ def test_stream_load_transport_failure_preserves_send_boundary_and_redacts_trace
     with pytest.raises(expected, match=message) as captured:
         client.load(payload, rows=1, columns=("id",))
     assert type(captured.value) is expected
+    if isinstance(captured.value, DorisAmbiguousWriteError):
+        assert captured.value.label is not None
+        assert request_labels == [captured.value.label]
     assert ("timeout" in str(captured.value)) is timeout
     formatted = "".join(
         traceback.format_exception(
@@ -479,24 +484,28 @@ def test_tls_setup_failure_before_body_is_known_and_redacted(monkeypatch) -> Non
 
 @pytest.mark.parametrize("body", [b"{}", b'{"Status":null}', b'{"Status":"unknown-secret"}'])
 @pytest.mark.parametrize("body_started", [False, True])
-def test_unknown_stream_load_status_uses_transmission_state(body, body_started) -> None:
+def test_unknown_stream_load_status_uses_transmission_state(
+    monkeypatch, body, body_started
+) -> None:
     client = StreamLoadClient(_connection(), DorisTable("db", "table"), DorisWriteOptions())
-    transmission = _RequestTransmission(header_sent=True, body_started=body_started)
-    request = _TrackedRequest(
-        "http://fe.example/load",
-        transmission=transmission,
-        data=b"payload",
-        method="PUT",
-        headers={},
-    )
     response = Mock()
     response.read.return_value = body
     opener = Mock()
-    opener.open.return_value = response
+
+    def open_request(request: _TrackedRequest, *, timeout: float) -> object:
+        request.transmission.body_started = body_started
+        return response
+
+    opener.open.side_effect = open_request
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: opener)
     expected = DorisAmbiguousWriteError if body_started else DorisWriteError
     with pytest.raises(expected) as captured:
-        client._open_and_parse(opener, request, rows=1)
+        client.load(b"payload", rows=1, columns=("id",))
     assert type(captured.value) is expected
+    if isinstance(captured.value, DorisAmbiguousWriteError):
+        assert captured.value.label is not None
+        request = opener.open.call_args.args[0]
+        assert captured.value.label == request.get_header("Label")
     assert "unknown-secret" not in str(captured.value)
     response.close.assert_called_once()
     opener.open.assert_called_once()

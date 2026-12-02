@@ -1,5 +1,29 @@
 # Integration test ledger
 
+## Stream Load labels on ambiguous write errors
+
+[Issue #37](https://github.com/jiangxt2/ray-doris/issues/37) covers the original request label
+on `DorisAmbiguousWriteError`. The verification worktree is based on
+`5b561859b1e4b9738cda95397238676f769cc31b`. The binary diff for production source and the
+unit and integration tests has SHA-256
+`21edf3a736bea7904416dc46a8d6dbc6447ca3899447958a52b341ec01bb43ba`.
+
+| Suite | Scope and runtime | Result |
+| --- | --- | --- |
+| Static and unit/public contracts | Python 3.12.12, Ray 2.59.0, PyArrow 26.0.1, PyMySQL 1.2.4 | Ruff and mypy passed. 922 passed, 64 warnings, no skips, 63.52s |
+| Required Doris IT | Doris 4.0.6, Python 3.12.12, Ray 2.59.0, local Ray workers and isolated Compose FE/BE | 72 passed, 8 warnings, no skips, 1029.07s |
+
+The new write test drops the client's HTTP connection after Doris returns `Success`. The driver
+catches the Ray-propagated error, recovers the original label, queries Doris for `VISIBLE`, and
+confirms that the Duplicate Key table contains one row and the proxy received one request.
+
+The test used cached arm64 Doris images with FE digest
+`sha256:830863e9ff8af4b354df5303b1235c11b2f822fa3125b83a1627e498c5c251cf` and BE digest
+`sha256:72e58021c2fa110350269e587d6c74a28579d3c1ed563023cb784a3824f4ad87`. A local Compose
+override set the BE limit to 4 GiB. The runner, JUnit reports, and Compose logs are under
+`/private/tmp/ray-doris-issue-37-validated/`. The project's containers, network, volumes, and
+custom images were removed, and the dangling image list matched its baseline.
+
 ## SQL query result reads
 
 The initial implementation was validated at `a17c26db592a7b21300e53fb900abebe3e4760cc`.

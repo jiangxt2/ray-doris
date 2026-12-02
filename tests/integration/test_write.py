@@ -1,17 +1,55 @@
 from __future__ import annotations
 
+import base64
+import json
+import sys
+from collections.abc import Iterator
+from contextlib import closing
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 from typing import Any
+from urllib.parse import quote, urlencode, urlsplit
 
 import pyarrow as pa
 import pymysql
 import pytest
 import ray
+from ray import cloudpickle
 
-from ray_doris import DorisPermissionError, DorisTableCompatibilityError, write_doris
+from ray_doris import (
+    DorisAmbiguousWriteError,
+    DorisConnection,
+    DorisPermissionError,
+    DorisTable,
+    DorisTableCompatibilityError,
+    write_doris,
+)
 
 pytestmark = pytest.mark.integration
+
+
+@dataclass(frozen=True)
+class _ResponseDropConnection(DorisConnection):
+    proxy_port: int = 0
+
+    def endpoint(self, table: DorisTable) -> str:
+        path = urlsplit(super().endpoint(table)).path
+        return f"http://127.0.0.1:{self.proxy_port}{path}"
+
+
+@pytest.fixture
+def response_drop_connection() -> Iterator[type[_ResponseDropConnection]]:
+    """Ship the connection without pytest's module path on the Ray worker."""
+    module = sys.modules[__name__]
+    cloudpickle.register_pickle_by_value(module)
+    try:
+        yield _ResponseDropConnection
+    finally:
+        cloudpickle.unregister_pickle_by_value(module)
 
 
 def _query(config: Any, sql: str) -> list[tuple[Any, ...]]:
@@ -67,6 +105,89 @@ def test_duplicate_stream_load_round_trips_rows_and_reports_doris_statistics(
         doris_config,
         "SELECT id, category, score FROM write_events WHERE id IN (101, 102) ORDER BY id",
     ) == [(101, "write-a", 10), (102, "write-b", 20)]
+
+
+def test_lost_stream_load_response_exposes_the_committed_label(
+    doris_config, response_drop_connection
+) -> None:
+    received_labels: list[str] = []
+    doris_responses: list[dict[str, Any]] = []
+
+    class DropResponse(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_PUT(self) -> None:
+            self.close_connection = True
+            self.connection.settimeout(15)
+            label = self.headers["Label"]
+            assert label is not None
+            received_labels.append(label)
+            payload = self.rfile.read(int(self.headers["Content-Length"]))
+            headers = {
+                name: value
+                for name, value in self.headers.items()
+                if name.lower() not in {"host", "connection"}
+            }
+            with closing(
+                HTTPConnection(doris_config.host, doris_config.be_http_port, timeout=15)
+            ) as upstream:
+                upstream.request("PUT", self.path, body=payload, headers=headers)
+                with upstream.getresponse() as response:
+                    doris_responses.append(json.load(response))
+            # Close the client connection after Doris has answered without returning its reply.
+
+    dataset = _from_pydict(
+        {
+            "id": [103],
+            "category": ["lost-response"],
+            "score": [30],
+            "payload": ['{"source":"fault"}'],
+        }
+    )
+    with HTTPServer(("127.0.0.1", 0), DropResponse) as proxy:
+        thread = Thread(target=proxy.serve_forever, daemon=True)
+        thread.start()
+        try:
+            connection = response_drop_connection(
+                host=doris_config.host,
+                mysql_port=doris_config.mysql_port,
+                username=doris_config.user,
+                password=doris_config.password,
+                proxy_port=proxy.server_port,
+                request_timeout_seconds=30,
+            )
+            with pytest.raises(DorisAmbiguousWriteError) as captured:
+                write_doris(
+                    dataset, connection=connection, table=doris_config.write_table("write_events")
+                )
+        finally:
+            proxy.shutdown()
+            thread.join()
+
+    label = captured.value.label
+    assert label is not None
+    assert received_labels == [label]
+    assert [(reply["Status"], reply["Label"]) for reply in doris_responses] == [("Success", label)]
+
+    authorization = base64.b64encode(
+        f"{doris_config.user}:{doris_config.password}".encode()
+    ).decode("ascii")
+    database = quote(doris_config.database, safe="")
+    query = urlencode({"label": label})
+    with closing(HTTPConnection(doris_config.host, doris_config.http_port, timeout=15)) as fe:
+        fe.request(
+            "GET",
+            f"/api/{database}/get_load_state?{query}",
+            headers={"Authorization": f"Basic {authorization}"},
+        )
+        with fe.getresponse() as response:
+            assert response.status == 200
+            state = json.load(response)
+    assert state["code"] == 0
+    assert state["data"] == "VISIBLE"
+    assert _query(doris_config, "SELECT id, category FROM write_events WHERE id = 103") == [
+        (103, "lost-response")
+    ]
 
 
 def test_unique_key_upsert_replaces_the_existing_row(doris_config) -> None:

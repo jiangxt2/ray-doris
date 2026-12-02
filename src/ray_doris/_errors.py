@@ -124,7 +124,16 @@ class DorisWriteError(DorisError):
 
 
 class DorisAmbiguousWriteError(DorisWriteError):
-    """Raised when a Stream Load request may have reached Doris with unknown outcome."""
+    """Raised when a Stream Load request may have reached Doris with unknown outcome.
+
+    The ``label`` attribute holds the original Stream Load label when raised by the
+    connector.
+    """
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args)
+        # Ray's exception wrapper delegates missing attributes to the cause.
+        self.label: str | None = None
 
 
 class DorisLabelExistsError(DorisWriteError):
