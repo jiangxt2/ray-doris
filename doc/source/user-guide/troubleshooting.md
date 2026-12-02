@@ -121,8 +121,12 @@ the Ray workers; the connector does not create or alter the table.
 `DorisWriteError` identifies a known Stream Load failure. `DorisLabelExistsError` means Doris retained
 the generated label and the connector deliberately does not guess whether it belongs to this write.
 `DorisAmbiguousWriteError` means the request body may have reached Doris but the final outcome is
-unknown. Do not rerun the Dataset automatically under a new label; reconcile the target table using
-an application-owned workflow.
+unknown. Use the exception's `label` and the target database to look up the request through
+[Doris Get Load State](https://doris.apache.org/docs/4.x/admin-manual/open-api/fe-http/get-load-state/).
+`VISIBLE` means the batch is visible, and `COMMITTED` means it has committed and is awaiting
+visibility. `UNKNOWN` means the transaction record could not be found, including when its label
+has expired. It does not establish whether replay is safe. Reconcile the affected batches before
+rerunning the Dataset.
 
 For a redirect failure, verify that Doris BE nodes have a reachable `tag.public_endpoint`, that the
 returned scheme is HTTPS when `http_secure=True`, and that every redirected host and port is in the

@@ -86,9 +86,9 @@ When constructing `DorisDatasink` directly, pass `ray_remote_args={"max_retries"
 `Dataset.write_datasink()` call yourself; the sink cannot rewrite Ray task options after it has been
 constructed. Do not enable exception retries on the direct path.
 If the request body may have reached Doris but its outcome is unknown, the connector raises
-`DorisAmbiguousWriteError` and never replays the payload under a new label. `Publish Timeout` is
-reported explicitly and is not retried. `Label Already Exists`, malformed responses, and known
-Stream Load failures are fail-closed errors.
+`DorisAmbiguousWriteError` with the original request's `label` and never replays the payload under
+a new label. `Publish Timeout` is reported explicitly and is not retried. `Label Already Exists`,
+malformed responses, and known Stream Load failures are fail-closed errors.
 
 This profile provides neither exactly-once behavior nor whole-dataset atomicity. Each Stream Load
 request is an independent Doris batch; applications requiring reconciliation must use their own

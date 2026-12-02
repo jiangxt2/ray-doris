@@ -187,8 +187,8 @@ print(result.loaded_rows, result.batches)
 `load` and `upsert` send bounded Parquet batches. `partial_update` sends line-delimited JSON and
 requires a Merge-on-Write Unique Key table. Configure both a FE endpoint and an explicit,
 certificate-validated FE-to-BE redirect allowlist for production. Write task retries are forced to
-zero; a request whose final status is unknown raises an ambiguous-write error and is never replayed
-under a new label. The connector does not provide DDL, overwrite/truncate, Stream Load 2PC,
+zero. A request whose final status is unknown raises `DorisAmbiguousWriteError` with its original
+`label` for reconciliation. The connector does not provide DDL, overwrite/truncate, Stream Load 2PC,
 whole-dataset atomicity, or exactly-once semantics.
 
 Callers that construct `DorisDatasink` directly must pass `ray_remote_args={"max_retries": 0}` to

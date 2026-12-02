@@ -262,6 +262,8 @@ class StreamLoadClient:
             ) as error:
                 self._raise_transport_error(transmission, error)
         except Exception as error:
+            if isinstance(error, DorisAmbiguousWriteError):
+                error.label = label
             logger.warning(
                 "Doris Stream Load failed label=%s error_type=%s "
                 "attempted_rows=%d payload_bytes=%d",
