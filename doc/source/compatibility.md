@@ -16,7 +16,7 @@ Continuous integration covers these combinations:
 
 | Python | Ray | Verification |
 | --- | --- | --- |
-| 3.11 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
+| 3.12 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
 | 3.12 | 2.58.0 | Unit, documented/public contracts, and previous-minor public contract regression |
 | 3.12 | 2.59.0 | Unit, documented/public contracts, and required Doris 4.0.6 read/write integration tests |
 | 3.12 | 2.60.0 | Unit, documented/public contracts, and required Doris 4.0.6 read/write integration tests |
@@ -54,10 +54,11 @@ The native Parquet local-file contracts additionally pass on Ray 2.58.0 V1/V2.
 This verifies public reader adaptation, projection and partition
 synthesis; HDFS/S3 distributed integration remains on Ray 2.59.0.
 
-The separately installed `iceberg` extra is an experimental REST catalog profile.
-Its tested Doris builds, storage cases and unverified boundaries are listed in
-the native read guide; the Hive integration matrix above does not certify other
-Iceberg deployments.
+The experimental REST catalog profile uses the `iceberg` extra, which requires
+PyIceberg 0.10 or newer. Targeted tests on PyIceberg 0.12.0 with Ray 2.59.0 and
+Doris 4.0.6 cover native S3 reads, snapshot preservation on retry, storage
+authentication failure, and credentials issued by the catalog. See the native
+read guide for tested Doris builds and storage cases.
 
 Doris 4.0.6 is the fixed real-infrastructure target for required and distributed integration tests. Those tests verify these behaviors:
 
@@ -83,11 +84,10 @@ leader election, quorum, multi-FE failover, or an external load balancer's backe
 
 ## Review Python and Flight limits
 
-The core package requires Python 3.11 or newer. Use a Python line that still receives upstream security fixes for production deployments.
+The core package requires Python 3.12 or newer. Use a Python line that still receives upstream security fixes for production deployments.
 
-Python 3.11 is covered by unit, public Datasink contract, base and Flight wheel installation,
-dependency checks, and import tests. It doesn't have a separate real-Doris deployment
-certification; the required Doris integration suite remains on Python 3.12.
+Python 3.12 is covered by unit, public Datasink contract, base and Flight wheel installation,
+dependency checks, import tests, and the required Doris integration suite.
 
 Python 3.13 is covered by unit, public Datasink contract, package installation, and import tests.
 The required Doris integration suite continues to use Python 3.12, so Python 3.13 is not a separate
