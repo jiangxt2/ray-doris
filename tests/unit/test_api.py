@@ -71,9 +71,7 @@ def test_package_version_matches_distribution_metadata() -> None:
 
 def test_distribution_metadata_enforces_python_minimum() -> None:
     supported = SpecifierSet(metadata("ray-doris")["Requires-Python"])
-    assert "3.10" not in supported
-    assert "3.11" in supported
-    assert "3.13" in supported
+    assert supported == SpecifierSet(">=3.12")
 
 
 def test_distribution_metadata_bounds_supported_ray_window() -> None:
@@ -83,4 +81,9 @@ def test_distribution_metadata_bounds_supported_ray_window() -> None:
 
 def test_distribution_metadata_declares_typing_extensions() -> None:
     package_requirements = requires("ray-doris") or []
-    assert "typing-extensions<5,>=4.12" in package_requirements
+    assert "typing-extensions>=4.12" in package_requirements
+
+
+def test_distribution_metadata_declares_iceberg_extra() -> None:
+    package_requirements = requires("ray-doris") or []
+    assert "pyiceberg[pyarrow]>=0.10; extra == 'iceberg'" in package_requirements

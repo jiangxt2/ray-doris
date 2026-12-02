@@ -27,7 +27,7 @@ Install the optional Flight SQL dependency when you plan to use `transport="flig
 uv pip install -e ".[flight]"
 ```
 
-The package requires Python 3.11 or newer. Flight SQL also requires the Flight extra.
+The package requires Python 3.12 or newer. Flight SQL also requires the Flight extra.
 
 Flight SQL and `auto` are experimental. Use the default MySQL transport for the production-candidate profile.
 

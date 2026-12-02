@@ -9,7 +9,7 @@ The CI compatibility matrix is:
 
 | Python | Ray | Verification |
 |---|---|---|
-| 3.11 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
+| 3.12 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
 | 3.12 | 2.58.0 | Unit and documented/public contracts for the previous minor |
 | 3.12 | 2.59.0 | Unit, documented/public contracts, and Doris 4.0.6 required IT |
 | 3.12 | 2.60.0 | Unit, documented/public contracts, and Doris 4.0.6 required IT |
@@ -66,7 +66,7 @@ Ray's reader propagate without fallback.
 The automatic native-read path accepts a table identifier.
 Native reads do not guarantee a performance improvement.
 
-The package requires Python 3.11 or newer. Flight SQL requires the optional Flight extra.
+The package requires Python 3.12 or newer. Flight SQL requires the optional Flight extra.
 
 The package requires `ray[data]>=2.57.0`; CI also checks the latest stable release. Releases
 outside the matrix must satisfy the same Ray API contracts. Flight SQL and `transport="auto"` are
