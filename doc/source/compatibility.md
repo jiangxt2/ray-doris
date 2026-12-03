@@ -1,7 +1,7 @@
 ---
 myst:
   html_meta:
-    description: "ray-doris dependency bounds, tested Python and Ray combinations, Datasink lifecycle compatibility, Doris 4.0.6 read/write coverage, Flight requirements, and limits."
+    description: "ray-doris dependency bounds, tested Python and Ray combinations, Datasink lifecycle compatibility, Doris 3.0.6.2 and 4.0.6 read/write coverage, Flight requirements, and limits."
 ---
 
 (ray-doris-compatibility)=
@@ -18,7 +18,7 @@ Continuous integration covers these combinations:
 | --- | --- | --- |
 | 3.12 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
 | 3.12 | 2.58.0 | Unit, documented/public contracts, and previous-minor public contract regression |
-| 3.12 | 2.59.0 | Unit, documented/public contracts, and required Doris 4.0.6 read/write integration tests |
+| 3.12 | 2.59.0 | Unit, documented/public contracts, and required Doris 3.0.6.2/4.0.6 read/write integration tests |
 | 3.12 | 2.60.0 | Unit, documented/public contracts, and required Doris 4.0.6 read/write integration tests |
 | 3.13 | 2.59.0 | Unit, documented/public contracts, package installation, and import tests |
 
@@ -60,7 +60,9 @@ Doris 4.0.6 cover native S3 reads, snapshot preservation on retry, storage
 authentication failure, and credentials issued by the catalog. See the native
 read guide for tested Doris builds and storage cases.
 
-Doris 4.0.6 is the fixed real-infrastructure target for required and distributed integration tests. Those tests verify these behaviors:
+The required read/write suite tests Doris 3.0.6.2 with Ray 2.59.0 and Doris 4.0.6 with
+Ray 2.59.0 and 2.60.0. Both Doris versions run the complete suite, including MySQL, Flight SQL,
+and Stream Load. The distributed suite uses Doris 4.0.6. Together, these suites verify these behaviors:
 
 - Single-task MySQL query-result reads, including joins, aggregation and empty results.
 - Internal-catalog table reads through MySQL and explicit Flight SQL.

@@ -63,6 +63,19 @@ response classification, readback, and Ray's public Datasink lifecycle. Keep the
 Compose logs; update `tests/it-ledger.md` with the source SHA, dependency versions, image digest,
 topology, and result.
 
+CI runs the complete suite on Doris 3.0.6.2 with Ray 2.59.0 and Doris 4.0.6 with Ray 2.59.0 and
+2.60.0. The Compose build defaults to Doris 4.0.6. To run Doris 3.0.6.2 on a Linux Docker host,
+set these variables before the same build, start, test, and teardown commands:
+
+```bash
+export DORIS_VERSION=3.0.6.2
+export DORIS_BE_HOST=172.16.127.3
+export DORIS_BE_HTTP_PORT=8040
+```
+
+The older Doris version redirects Stream Load to the backend's internal address. Its Linux test
+host reaches that address directly; FE and Flight SQL continue to use the mapped ports.
+
 Do not skip infrastructure tests to produce a green result. Diagnose the service, retain the
 Compose logs, and fix the root cause. Never use broad Docker cleanup commands; operate only on the
 `ray-doris-it` Compose project.

@@ -5,6 +5,8 @@ services:
     build:
       context: ./docker
       dockerfile: fe.Dockerfile
+      args:
+        DORIS_VERSION: ${DORIS_VERSION:-4.0.6}
     hostname: fe
     networks:
       doris:
@@ -28,6 +30,8 @@ services:
     build:
       context: ./docker
       dockerfile: be.Dockerfile
+      args:
+        DORIS_VERSION: ${DORIS_VERSION:-4.0.6}
     hostname: be
     depends_on: [fe]
     networks:

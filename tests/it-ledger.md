@@ -1,5 +1,37 @@
 # Integration test ledger
 
+## Doris 3.0.6.2 CI coverage
+
+The `compatibility-ci` worktree is based on `e743e7860a9bbb687d059c90a4d766a393320aee`.
+The regular integration matrix adds Doris 3.0.6.2 with Ray 2.59.0 and executes the complete
+existing read/write suite. FE and Flight use the published ports. Stream Load follows the BE
+bridge address using the fixture's explicit backend host and port.
+
+| Suite | Runtime and coverage | Result |
+| --- | --- | --- |
+| Static and unit/public contracts | Python 3.12.12, Ray 2.59.0, PyArrow 26.0.1. Workflow matrix, routing fixture, existing connector and public contracts | Ruff, mypy, actionlint and workflow policy passed. 839 unit and 95 contract tests passed |
+| Documentation | Source contracts, strict Sphinx build and spelling | Passed |
+| Full Doris 3.0.6.2 IT | Cached Linux arm64 FE/BE, Python 3.12.14, Ray 2.59.0, PyArrow 23.0.1, ADBC 1.13.0. Complete `tests/integration` suite | 72 passed, 10 warnings, no skips, 68.11s |
+| Doris 4.0.6 write regression | Same runtime and affected Stream Load fixture, redirects and response-loss proxy | 9 passed, 5 warnings, no skips, 7.63s |
+
+The local test runtime uses one cached Ray base container and temporary TCP forwarders for
+the published ports. Its BE limit is 4 GiB, matching the existing local 72-case validation
+budget. The CI runner uses Linux amd64. Both Doris 3.0.6.2 registry indexes list amd64 and
+arm64. Logs, exact images, JUnit reports and cleanup results are retained under
+`/private/tmp/ray-doris-compatibility-ci-20261203/`. Each planned real-infrastructure suite ran
+once. Cleanup removed both exact projects' containers, networks, volumes and custom images.
+Their dangling image lists matched the baselines, and cached base images were retained.
+
+The source fingerprint for `src/**/*.py`, `tests/integration/**/*.py` and
+`tests/projection_helpers.py` is SHA-256
+`6a127014182fa671f1786511fca5e78f56f1bea7b72bbbadc39ff25ea22f4050`.
+The Doris 3.0.6.2 image digests are FE
+`sha256:c847185e6384c21c931923217718326a358b370b699b7aa52b25993ee47e4923` and BE
+`sha256:4d3bb3b70568b044f36035b9f0b6337fafa0c06ffae89bfd39387bcfdc302517`.
+The server reported `doris-3.0.6.2-rc01-910c4249c5`. The local 4.0.6 write regression uses
+the existing published-port redirect setup. Linux amd64 GitHub Actions execution remains to
+be verified after this change is published.
+
 ## Stream Load labels on ambiguous write errors
 
 [Issue #37](https://github.com/jiangxt2/ray-doris/issues/37) covers the original request label

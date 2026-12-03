@@ -129,7 +129,7 @@ def test_lost_stream_load_response_exposes_the_committed_label(
                 if name.lower() not in {"host", "connection"}
             }
             with closing(
-                HTTPConnection(doris_config.host, doris_config.be_http_port, timeout=15)
+                HTTPConnection(doris_config.be_host, doris_config.be_http_port, timeout=15)
             ) as upstream:
                 upstream.request("PUT", self.path, body=payload, headers=headers)
                 with upstream.getresponse() as response:

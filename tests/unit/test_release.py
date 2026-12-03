@@ -284,14 +284,64 @@ def test_release_policy_requires_prebuilt_doris_integration_images(
             "must test Ray 2.59.0 and 2.60.0",
         ),
         (
-            "name: doris-it-log-ray-${{ matrix.ray }}",
-            "name: doris-it-log",
+            "name: doris-it-log-doris-${{ matrix.doris }}-ray-${{ matrix.ray }}",
+            "name: doris-it-log-doris-${{ matrix.doris }}",
             "artifacts must be distinct",
         ),
     ],
 )
 def test_release_policy_requires_ray_integration_matrix(old: str, new: str, message: str) -> None:
     ci_workflow, release_workflow = _workflow_sources()
+    assert old in ci_workflow
+    invalid_ci = ci_workflow.replace(old, new, 1)
+    assert any(
+        message in failure for failure in release_policy_failures(invalid_ci, release_workflow)
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        (
+            'doris: ["4.0.6", "3.0.6.2"]',
+            'doris: ["4.0.6"]',
+            "must build Doris 4.0.6 and 3.0.6.2",
+        ),
+        (
+            "DORIS_VERSION: ${{ matrix.doris }}",
+            'DORIS_VERSION: "4.0.6"',
+            "must build Doris 4.0.6 and 3.0.6.2",
+        ),
+        (
+            'exclude:\n          - doris: "3.0.6.2"\n            ray: "2.60.0"\n',
+            'exclude:\n          - doris: "3.0.6.2"\n            ray: "2.59.0"\n',
+            "must build Doris 4.0.6 and 3.0.6.2",
+        ),
+        (
+            "DORIS_BE_HOST: ${{ matrix.doris == '3.0.6.2' && '172.16.127.3' || '127.0.0.1' }}",
+            "DORIS_BE_HOST: 127.0.0.1",
+            "must reach the Doris 3.0.6.2 backend directly",
+        ),
+        (
+            "DORIS_BE_HTTP_PORT: ${{ matrix.doris == '3.0.6.2' && '8040' || '18040' }}",
+            "DORIS_BE_HTTP_PORT: '18040'",
+            "must reach the Doris 3.0.6.2 backend directly",
+        ),
+        (
+            "name: doris-it-log-doris-${{ matrix.doris }}-ray-${{ matrix.ray }}",
+            "name: doris-it-log-ray-${{ matrix.ray }}",
+            "artifacts must be distinct",
+        ),
+        (
+            "- run: .venv/bin/python -m pytest tests/integration -v\n",
+            "- run: .venv/bin/python -m pytest tests/integration/test_mysql_read.py -v\n",
+            "must run the complete read/write suite",
+        ),
+    ],
+)
+def test_release_policy_requires_doris_integration_matrix(old: str, new: str, message: str) -> None:
+    ci_workflow, release_workflow = _workflow_sources()
+    assert release_policy_failures(ci_workflow, release_workflow) == ()
     assert old in ci_workflow
     invalid_ci = ci_workflow.replace(old, new, 1)
     assert any(

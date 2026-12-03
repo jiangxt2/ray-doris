@@ -53,8 +53,26 @@ def release_policy_failures(ci_workflow: str, release_workflow: str) -> tuple[st
         "CI integration must test Ray 2.59.0 and 2.60.0",
     )
     require(
-        "name: doris-it-log-ray-${{ matrix.ray }}" in integration_job,
-        "CI integration artifacts must be distinct for each Ray version",
+        'doris: ["4.0.6", "3.0.6.2"]' in integration_job
+        and "DORIS_VERSION: ${{ matrix.doris }}" in integration_job
+        and 'exclude:\n          - doris: "3.0.6.2"\n            ray: "2.60.0"\n'
+        in integration_job,
+        "CI integration must build Doris 4.0.6 and 3.0.6.2 from the matrix",
+    )
+    require(
+        "DORIS_BE_HOST: ${{ matrix.doris == '3.0.6.2' && '172.16.127.3' || '127.0.0.1' }}"
+        in integration_job
+        and "DORIS_BE_HTTP_PORT: ${{ matrix.doris == '3.0.6.2' && '8040' || '18040' }}"
+        in integration_job,
+        "CI integration must reach the Doris 3.0.6.2 backend directly",
+    )
+    require(
+        "name: doris-it-log-doris-${{ matrix.doris }}-ray-${{ matrix.ray }}" in integration_job,
+        "CI integration artifacts must be distinct for each Doris and Ray version",
+    )
+    require(
+        "- run: .venv/bin/python -m pytest tests/integration -v\n" in integration_job,
+        "CI integration must run the complete read/write suite",
     )
     require(
         f"{compose} build fe" in integration_job,
