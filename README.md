@@ -11,12 +11,13 @@ The CI compatibility matrix is:
 |---|---|---|
 | 3.12 | 2.57.0 | Unit, documented ReadTask, and public Datasink contract tests |
 | 3.12 | 2.58.0 | Unit and documented/public contracts for the previous minor |
-| 3.12 | 2.59.0 | Unit, documented/public contracts, and Doris 4.0.6 required IT |
+| 3.12 | 2.59.0 | Unit, documented/public contracts, and Doris 3.0.6.2/4.0.6 required IT |
 | 3.12 | 2.60.0 | Unit, documented/public contracts, and Doris 4.0.6 required IT |
 | 3.13 | 2.59.0 | Unit, documented/public contracts, package installation, and import tests |
 
-Doris 4.0.6 is the fixed compatibility target for both required and opt-in distributed integration
-tests. The slow distributed suite is aligned to Ray 2.59.0. Enterprise-candidate releases require
+The required read/write integration suite covers Doris 3.0.6.2 with Ray 2.59.0 and Doris 4.0.6
+with Ray 2.59.0 and 2.60.0. The opt-in distributed suite uses Doris 4.0.6 and Ray 2.59.0.
+Enterprise-candidate releases require
 one successful full run on the exact commit; the standard release profile does not claim
 that distributed evidence or stable/production readiness.
 This project is not maintained or endorsed by the Ray or Apache Doris projects.
@@ -358,8 +359,8 @@ and uses that endpoint but doesn't discover FE members or implement leader elect
 checks, or cross-endpoint failover. Production deployments must provide and validate those HA
 properties in Doris and their external load balancer.
 
-The required Doris 4.0.6 integration suite uses the default HTTP endpoint. The distributed suite
-uses the same fixed Doris version, validates native MySQL TLS, and validates certificate-checked
+The required Doris integration suite uses the default HTTP endpoint. The distributed suite
+uses Doris 4.0.6, validates native MySQL TLS, and validates certificate-checked
 HTTPS through an HAProxy ingress that forwards to the FE HTTP endpoint. It does not enable Doris
 4.0.6 native FE HTTPS because that release has a Jetty WebSocket startup regression. Doris 4.0.6
 advertises plaintext Flight `grpc` endpoints rather than native Flight TLS endpoints, so the suite

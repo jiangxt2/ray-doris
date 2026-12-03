@@ -19,6 +19,7 @@ READER_PASSWORD_ENV = "RAY_DORIS_IT_READER_PASSWORD"
 @dataclass(frozen=True)
 class DorisITConfig:
     host: str
+    be_host: str
     mysql_port: int
     http_port: int
     flight_port: int
@@ -40,7 +41,7 @@ class DorisITConfig:
             password=self.password if password is None else password,
             http_port=self.http_port,
             mysql_port=self.mysql_port,
-            redirect_hosts=(self.host,),
+            redirect_hosts=(self.be_host,),
             redirect_ports=(self.be_http_port,),
             redirect_policy="public",
         )
@@ -80,8 +81,10 @@ class DorisITConfig:
 
 
 def _config_from_environment() -> DorisITConfig:
+    host = os.environ.get("DORIS_HOST", "127.0.0.1")
     return DorisITConfig(
-        host=os.environ.get("DORIS_HOST", "127.0.0.1"),
+        host=host,
+        be_host=os.environ.get("DORIS_BE_HOST", host),
         mysql_port=int(os.environ.get("DORIS_MYSQL_PORT", "19030")),
         http_port=int(os.environ.get("DORIS_HTTP_PORT", "18030")),
         flight_port=int(os.environ.get("DORIS_FLIGHT_PORT", "18070")),
@@ -161,6 +164,9 @@ def _wait_for_doris(config: DorisITConfig) -> None:
 
 
 def _configure_stream_load_endpoint(config: DorisITConfig) -> None:
+    if config.be_host != config.host:
+        # Direct BE access follows the server's native redirect address.
+        return
     connection = _connect(config)
     try:
         cursor = connection.cursor()
