@@ -124,6 +124,18 @@ def test_proxy_reopens_backend_after_ticket_refresh(tmp_path, monkeypatch, fake_
     assert all(call[2]["kerb_ticket"] == "/private/cache" for call in calls)
 
 
+def test_proxy_preserves_file_info_order_for_multiple_paths(tmp_path, monkeypatch, fake_lease):
+    monkeypatch.setattr(fs, "HadoopFileSystem", lambda *args, **kwargs: fs.LocalFileSystem())
+    config = HdfsKerberosConfig("reader@EXAMPLE.COM", "/trusted/reader.keytab")
+    proxy = fs.PyFileSystem(HdfsKerberosHandler("namenode", 8020, config, {}))
+    paths = [str(tmp_path / "missing"), str(tmp_path)]
+
+    infos = proxy.get_file_info(paths)
+
+    assert [info.path for info in infos] == paths
+    assert [info.type for info in infos] == [fs.FileType.NotFound, fs.FileType.Directory]
+
+
 def test_hdfs_connection_error_does_not_expose_ticket_path(monkeypatch):
     class Lease:
         def __init__(self, config):
