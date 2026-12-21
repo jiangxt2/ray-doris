@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 import weakref
-from typing import Any, Callable, Dict, List, Optional, Tuple, TypeVar, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, TypeVar, Union, overload
 
 import pyarrow as pa
 import pyarrow.fs as fs
@@ -343,6 +343,18 @@ class HdfsKerberosHandler(fs.FileSystemHandler):
 
     def normalize_path(self, path: str) -> str:
         return _hdfs_io_with_hint(lambda: self._filesystem().normalize_path(path))
+
+    @overload
+    def get_file_info(self, paths: str) -> fs.FileInfo: ...
+
+    @overload
+    def get_file_info(self, paths: List[str]) -> List[fs.FileInfo]: ...
+
+    # Older pyarrow-stubs declare a single union signature on FileSystemHandler.
+    @overload
+    def get_file_info(
+        self, paths: Union[str, List[str]]
+    ) -> Union[fs.FileInfo, List[fs.FileInfo]]: ...
 
     def get_file_info(self, paths: Union[str, List[str]]) -> Union[fs.FileInfo, List[fs.FileInfo]]:
         return _hdfs_io_with_hint(lambda: self._filesystem().get_file_info(paths))
