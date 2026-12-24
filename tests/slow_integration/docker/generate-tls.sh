@@ -23,13 +23,13 @@ openssl req \
   -sha256 \
   -key "${target}/fe.key" \
   -out "${target}/fe.csr" \
-  -subj "/CN=flight-proxy"
+  -subj "/CN=fe"
 
 {
   echo "basicConstraints=critical,CA:FALSE"
   echo "keyUsage=critical,digitalSignature,keyEncipherment"
   echo "extendedKeyUsage=serverAuth"
-  echo "subjectAltName=DNS:flight-proxy,DNS:fe,DNS:write-fault,IP:10.253.0.2,IP:10.253.0.6"
+  echo "subjectAltName=DNS:fe,DNS:write-fault,IP:10.253.0.2"
 } > "${target}/fe.ext"
 
 openssl x509 \

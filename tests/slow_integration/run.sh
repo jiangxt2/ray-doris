@@ -31,8 +31,6 @@ be_image="ray-doris-it-be:${RAY_DORIS_SLOW_IMAGE_TAG}"
 export RAY_DORIS_RAY_IMAGE=${ray_image}
 export RAY_DORIS_FE_IMAGE=${fe_image}
 export RAY_DORIS_BE_IMAGE=${be_image}
-flight_proxy_image=${RAY_DORIS_FLIGHT_PROXY_IMAGE:-haproxy:3.4.7-alpine}
-export RAY_DORIS_FLIGHT_PROXY_IMAGE=${flight_proxy_image}
 
 compose=(
   env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY
@@ -203,29 +201,24 @@ wait_for_marker() {
   docker_cmd system df
 } >> "${compose_log}" 2>&1
 
-if ! docker_cmd image inspect "${flight_proxy_image}" >/dev/null 2>&1; then
-  "${compose[@]}" pull flight-proxy >> "${compose_log}" 2>&1
-fi
 "${compose[@]}" build ray-head fe be-1 2>&1 | tee -a "${compose_log}"
 
 RAY_DORIS_SLOW_RAY_IMAGE_ID=$(docker_cmd image inspect --format '{{.Id}}' "${ray_image}")
 RAY_DORIS_SLOW_DORIS_FE_IMAGE_ID=$(docker_cmd image inspect --format '{{.Id}}' "${fe_image}")
 RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID=$(docker_cmd image inspect --format '{{.Id}}' "${be_image}")
-RAY_DORIS_SLOW_FLIGHT_PROXY_IMAGE_ID=$(docker_cmd image inspect --format '{{.Id}}' "${flight_proxy_image}")
 RAY_DORIS_SLOW_RAY_BASE_IMAGE_ID=$(docker_cmd image inspect --format '{{.Id}}' "${RAY_BASE_IMAGE}")
 export RAY_DORIS_SLOW_RAY_IMAGE_ID RAY_DORIS_SLOW_DORIS_FE_IMAGE_ID
-export RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID RAY_DORIS_SLOW_FLIGHT_PROXY_IMAGE_ID
+export RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID
 export RAY_DORIS_SLOW_RAY_BASE_IMAGE_ID
 
 {
   docker_cmd image inspect --format "image=ray tag=${ray_image} id={{.Id}} created={{.Created}}" "${ray_image}"
   docker_cmd image inspect --format "image=doris-fe tag=${fe_image} id={{.Id}} created={{.Created}}" "${fe_image}"
   docker_cmd image inspect --format "image=doris-be tag=${be_image} id={{.Id}} created={{.Created}}" "${be_image}"
-  docker_cmd image inspect --format "image=flight-proxy tag=${flight_proxy_image} id={{.Id}} created={{.Created}}" "${flight_proxy_image}"
   docker_cmd image inspect --format "image=ray-base tag=${RAY_BASE_IMAGE} id={{.Id}} created={{.Created}}" "${RAY_BASE_IMAGE}"
 } >> "${compose_log}" 2>&1
 
-"${compose[@]}" up -d --no-build --wait --wait-timeout 300 2>&1 | tee -a "${compose_log}"
+"${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 300 2>&1 | tee -a "${compose_log}"
 
 wait_for_service_log \
   fe \
@@ -247,6 +240,12 @@ if [[ "${profile}" == "core" ]]; then
     -vv -s 2>&1 | tee -a "${pytest_log}"
   exit 0
 fi
+
+for worker in ray-worker-1 ray-worker-2 ray-worker-3; do
+  "${compose[@]}" exec -T -d --user root "${worker}" \
+    python /workspace/tests/slow_integration/_observe_flight.py
+  wait_for_marker "/state/${worker}-flight-traffic" 30
+done
 
 (
   "${compose[@]}" exec -T ray-head \

@@ -668,7 +668,7 @@ def test_verify_candidate_peels_annotated_tag_event_sha(
 
 def write_slow_result(path: Path, **overrides: object) -> Path:
     data = {
-        "schema_version": 2,
+        "schema_version": 3,
         "commit_sha": "a" * 40,
         "workflow_run_id": 42,
         "profile": "full",
@@ -690,7 +690,6 @@ def write_slow_result(path: Path, **overrides: object) -> Path:
         "image_ids": {
             "doris_be": "sha256:" + "1" * 64,
             "doris_fe": "sha256:" + "2" * 64,
-            "flight_proxy": "sha256:" + "3" * 64,
             "ray": "sha256:" + "4" * 64,
             "ray_base": "sha256:" + "5" * 64,
         },
@@ -704,6 +703,7 @@ def write_slow_result(path: Path, **overrides: object) -> Path:
         },
         "scenarios": [
             "be_failure",
+            "flight_all_backends",
             "logical_endpoint_tls",
             "mysql_all_workers",
             "ray_worker_retry",
@@ -738,7 +738,6 @@ def test_slow_result_writer_emits_release_manifest(monkeypatch, tmp_path) -> Non
         "RAY_DORIS_BE_MEMORY_LIMIT": "3g",
         "RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID": "sha256:" + "1" * 64,
         "RAY_DORIS_SLOW_DORIS_FE_IMAGE_ID": "sha256:" + "2" * 64,
-        "RAY_DORIS_SLOW_FLIGHT_PROXY_IMAGE_ID": "sha256:" + "3" * 64,
         "RAY_DORIS_SLOW_RAY_IMAGE_ID": "sha256:" + "4" * 64,
         "RAY_DORIS_SLOW_RAY_BASE_IMAGE_ID": "sha256:" + "5" * 64,
     }
@@ -761,6 +760,7 @@ def test_slow_result_writer_emits_release_manifest(monkeypatch, tmp_path) -> Non
         ({"transport": "flight"}, "transport"),
         ({"endpoint_mode": "multi-fe"}, "endpoint_mode"),
         ({"schema_version": True}, "schema version"),
+        ({"schema_version": 2}, "schema version"),
         ({"ray_version": "2.56.1"}, "ray_version"),
         ({"python_version": "3.11.9"}, "python_version"),
         ({"initial_frontend_count": 2}, "initial_frontend_count"),
@@ -794,7 +794,6 @@ def test_slow_result_writer_emits_release_manifest(monkeypatch, tmp_path) -> Non
                 "image_ids": {
                     "doris_be": "sha256:" + "1" * 64,
                     "doris_fe": "sha256:" + "2" * 64,
-                    "flight_proxy": "sha256:" + "3" * 64,
                     "ray": "not-an-image-id",
                     "ray_base": "sha256:" + "5" * 64,
                 }
@@ -803,11 +802,24 @@ def test_slow_result_writer_emits_release_manifest(monkeypatch, tmp_path) -> Non
         ),
         ({"topology": {}}, "doris_backend_count"),
         ({"workflow_run_id": True}, "workflow_run_id"),
-        ({"scenarios": ["mysql_all_workers"]}, "scenarios"),
         (
             {
                 "scenarios": [
                     "be_failure",
+                    "logical_endpoint_tls",
+                    "mysql_all_workers",
+                    "ray_worker_retry",
+                    "stream_load_transport_fault",
+                    "stream_load_write_all_workers",
+                ]
+            },
+            "scenarios",
+        ),
+        (
+            {
+                "scenarios": [
+                    "be_failure",
+                    "flight_all_backends",
                     "logical_endpoint_tls",
                     "mysql_all_workers",
                     "ray_worker_retry",

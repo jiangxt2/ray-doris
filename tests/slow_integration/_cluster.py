@@ -1,20 +1,19 @@
 from __future__ import annotations
 
-import csv
 import os
 import time
-import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
 import pymysql
+from _https_server import BACKEND_HTTPS_PORTS
+from _observe_flight import BACKEND_ADDRESSES, counter_path
 
 BUCKET_COUNT = 48
 DATABASE = "ray_doris_slow_it"
 DISTRIBUTED_TABLE = "distributed_records"
 REPLICATED_TABLE = "replicated_records"
 WRITE_TABLE = "distributed_write_records"
-FLIGHT_PROXY_BACKENDS = ("be-1", "be-2", "be-3")
 READER_USER = "ray_doris_reader"
 READER_PASSWORD_ENV = "RAY_DORIS_READER_PASSWORD"
 
@@ -31,22 +30,12 @@ def _positive_env_int(name: str, default: int, maximum: int) -> int:
 
 
 @dataclass(frozen=True)
-class FlightProxyBackendStats:
-    status: str
-    total_sessions: int
-    bytes_in: int
-    bytes_out: int
-
-
-@dataclass(frozen=True)
 class SlowITConfig:
     host: str
     mysql_port: int
     https_port: int
-    stream_load_port: int
     stream_load_fault_port: int
     flight_port: int
-    flight_proxy_stats_url: str
     tls_ca: str
     row_count: int
     stress_seconds: int
@@ -69,16 +58,11 @@ class SlowITConfig:
         if len(worker_ips) != 3:
             raise RuntimeError("RAY_WORKER_IPS must contain exactly three addresses")
         return cls(
-            host=os.environ.get("DORIS_HOST", "flight-proxy"),
-            mysql_port=int(os.environ.get("DORIS_MYSQL_PORT", "19030")),
+            host=os.environ.get("DORIS_HOST", "fe"),
+            mysql_port=int(os.environ.get("DORIS_MYSQL_PORT", "9030")),
             https_port=int(os.environ.get("DORIS_HTTPS_PORT", "18443")),
-            stream_load_port=int(os.environ.get("DORIS_STREAM_LOAD_PORT", "18444")),
             stream_load_fault_port=int(os.environ.get("DORIS_STREAM_LOAD_FAULT_PORT", "18445")),
-            flight_port=int(os.environ.get("DORIS_FLIGHT_PORT", "18070")),
-            flight_proxy_stats_url=os.environ.get(
-                "DORIS_FLIGHT_PROXY_STATS_URL",
-                "http://flight-proxy:8404/stats;csv",
-            ),
+            flight_port=int(os.environ.get("DORIS_FLIGHT_PORT", "8070")),
             tls_ca=os.environ.get("DORIS_TLS_CA", "/tls/ca.pem"),
             row_count=_positive_env_int("RAY_DORIS_ROW_COUNT", 10_000, 50_000_000),
             stress_seconds=_positive_env_int(
@@ -142,7 +126,7 @@ class SlowITConfig:
             http_ca_file=self.tls_ca,
             mysql_ca_file=self.tls_ca,
             redirect_hosts=(self.host,),
-            redirect_ports=(self.stream_load_port,),
+            redirect_ports=tuple(BACKEND_HTTPS_PORTS.values()),
             redirect_policy="public",
             connect_timeout_seconds=30.0,
             request_timeout_seconds=180.0,
@@ -209,57 +193,15 @@ def query_rows(config: SlowITConfig, sql: str) -> list[dict[str, Any]]:
         connection.close()
 
 
-def flight_proxy_backend_stats(
-    config: SlowITConfig,
-) -> dict[str, FlightProxyBackendStats]:
-    request = urllib.request.Request(
-        config.flight_proxy_stats_url,
-        headers={"Accept": "text/csv"},
-    )
-    with urllib.request.urlopen(request, timeout=10) as response:
-        lines = response.read().decode("utf-8").splitlines()
-    if not lines or not lines[0].startswith("# "):
-        raise RuntimeError("HAProxy returned an invalid stats document")
-
-    fieldnames = lines[0][2:].split(",")
-    stats: dict[str, FlightProxyBackendStats] = {}
-    for row in csv.DictReader(lines[1:], fieldnames=fieldnames):
-        backend = row.get("svname")
-        if row.get("pxname") != "doris_be_flight" or backend not in FLIGHT_PROXY_BACKENDS:
-            continue
-        assert backend is not None
-        stats[backend] = FlightProxyBackendStats(
-            status=row["status"],
-            total_sessions=int(row["stot"] or 0),
-            bytes_in=int(row["bin"] or 0),
-            bytes_out=int(row["bout"] or 0),
-        )
-    if set(stats) != set(FLIGHT_PROXY_BACKENDS):
-        raise RuntimeError("HAProxy stats are missing Doris BE servers")
-    return stats
-
-
-def wait_for_flight_proxy_backend_count(
-    config: SlowITConfig,
-    expected_up: int,
-    *,
-    timeout_seconds: int = 300,
-) -> dict[str, FlightProxyBackendStats]:
-    if not 0 <= expected_up <= len(FLIGHT_PROXY_BACKENDS):
-        raise ValueError("expected_up is outside the configured BE count")
-    deadline = time.monotonic() + timeout_seconds
-    last_error: BaseException | None = None
-    while time.monotonic() < deadline:
-        try:
-            stats = flight_proxy_backend_stats(config)
-            if sum(value.status == "UP" for value in stats.values()) == expected_up:
-                return stats
-        except (KeyError, OSError, RuntimeError, ValueError) as exc:
-            last_error = exc
-        time.sleep(2)
-    raise RuntimeError(
-        f"HAProxy did not report exactly {expected_up} healthy Doris backends"
-    ) from last_error
+def flight_backend_traffic() -> dict[str, tuple[int, int]]:
+    totals = dict.fromkeys(BACKEND_ADDRESSES, (0, 0))
+    for worker in ("ray-worker-1", "ray-worker-2", "ray-worker-3"):
+        counts = counter_path(worker).read_text(encoding="ascii").splitlines()
+        for address, count in zip(BACKEND_ADDRESSES, counts, strict=True):
+            connections, payload = count.split()
+            total_connections, total_payload = totals[address]
+            totals[address] = (total_connections + int(connections), total_payload + int(payload))
+    return totals
 
 
 def execute(config: SlowITConfig, sql: str) -> None:
@@ -306,10 +248,10 @@ def wait_for_backend_count(
 
 
 def configure_stream_load_endpoints(config: SlowITConfig) -> None:
-    endpoint = f"{config.host}:{config.stream_load_port}"
     for backend in alive_backends(config):
         host = str(backend["Host"])
         heartbeat_port = int(backend["HeartbeatPort"])
+        endpoint = f"{config.host}:{BACKEND_HTTPS_PORTS[host]}"
         execute(
             config,
             f"ALTER SYSTEM MODIFY BACKEND '{host}:{heartbeat_port}' SET "

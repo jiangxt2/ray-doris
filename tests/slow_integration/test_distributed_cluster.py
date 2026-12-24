@@ -20,7 +20,7 @@ from _cluster import (
     READER_USER,
     SlowITConfig,
     alive_backends,
-    flight_proxy_backend_stats,
+    flight_backend_traffic,
     query_rows,
     reader_mysql_connection,
     replica_distribution,
@@ -248,7 +248,6 @@ def test_cluster_topology_and_replica_distribution(
     backends = alive_backends(slow_config)
     assert len(frontends) == 1
     assert len(backends) == 3
-    assert all(value.status == "UP" for value in flight_proxy_backend_stats(slow_config).values())
 
     backend_ids = {int(row["BackendId"]) for row in backends}
     distributed = replica_distribution(
@@ -266,7 +265,7 @@ def test_cluster_topology_and_replica_distribution(
     assert all(int(row["ReplicaNum"]) == BUCKET_COUNT for row in replicated)
 
 
-def test_https_gateway_mysql_tls_and_explicit_flight(
+def test_https_query_plan_mysql_tls_and_explicit_flight(
     slow_config: SlowITConfig,
 ) -> None:
     connection = reader_mysql_connection(slow_config)
@@ -368,7 +367,7 @@ def _assert_read_executes_on_all_ray_workers(
     *,
     transport: str,
 ) -> None:
-    proxy_before = flight_proxy_backend_stats(slow_config) if transport == "flight" else None
+    flight_before = flight_backend_traffic() if transport == "flight" else None
     datasource = InstrumentedDorisDatasource(
         **slow_config.reader_kwargs(
             table=slow_config.distributed_table,
@@ -406,14 +405,26 @@ def _assert_read_executes_on_all_ray_workers(
     assert row_count == slow_config.row_count
     assert id_sum == slow_config.expected_id_sum
 
-    if proxy_before is not None:
-        proxy_after = flight_proxy_backend_stats(slow_config)
-        for backend in proxy_before:
-            previous = proxy_before[backend]
-            current = proxy_after[backend]
-            assert current.status == "UP"
-            assert current.total_sessions > previous.total_sessions
-            assert current.bytes_in + current.bytes_out > previous.bytes_in + previous.bytes_out
+    if flight_before is not None:
+        deadline = time.monotonic() + 10
+        while True:
+            flight_after = flight_backend_traffic()
+            missing = [
+                backend
+                for backend, (connections, payload) in flight_before.items()
+                if flight_after[backend][0] <= connections or flight_after[backend][1] <= payload
+            ]
+            if not missing:
+                print(
+                    f"Flight traffic on all Doris BEs: before={flight_before}, after={flight_after}"
+                )
+                break
+            if time.monotonic() >= deadline:
+                pytest.fail(
+                    f"Missing Flight connections or response payload from {missing}: "
+                    f"before={flight_before}, after={flight_after}"
+                )
+            time.sleep(0.1)
 
 
 def test_mysql_read_executes_on_all_ray_workers(
