@@ -127,7 +127,9 @@ Advanced keyword support in `ray.data.read_datasource()` belongs to the installe
 
 MySQL is the production-candidate transport. Flight SQL and `auto` remain experimental because Doris documents Flight SQL as experimental and worker-local automatic selection can differ across heterogeneous environments.
 
-The required integration suite uses the default frontend HTTP query-plan endpoint. The distributed suite verifies certificate-validated HTTPS through HAProxy because Doris 4.0.6 native frontend HTTPS has a Jetty WebSocket startup regression in this test topology.
+The required integration suite uses the default frontend HTTP query-plan endpoint. The distributed
+suite verifies certificate-validated HTTPS through a test listener because Doris 4.0.6 native
+frontend HTTPS has a Jetty WebSocket startup regression in this topology.
 
 The enterprise-candidate MySQL profile requires `password_env`, strict MySQL TLS, HTTPS query
 planning with hostname verification, `on_query_plan_error="error"`, and explicit query-plan and

@@ -20,7 +20,7 @@ def _required_environment(name: str) -> str:
 def write_result(path: Path) -> None:
     config = SlowITConfig.from_environment()
     result: dict[str, Any] = {
-        "schema_version": 2,
+        "schema_version": 3,
         "commit_sha": _required_environment("RAY_DORIS_SLOW_COMMIT_SHA"),
         "workflow_run_id": int(_required_environment("RAY_DORIS_SLOW_RUN_ID")),
         "profile": _required_environment("RAY_DORIS_SLOW_PROFILE"),
@@ -42,7 +42,6 @@ def write_result(path: Path) -> None:
         "image_ids": {
             "doris_be": _required_environment("RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID"),
             "doris_fe": _required_environment("RAY_DORIS_SLOW_DORIS_FE_IMAGE_ID"),
-            "flight_proxy": _required_environment("RAY_DORIS_SLOW_FLIGHT_PROXY_IMAGE_ID"),
             "ray": _required_environment("RAY_DORIS_SLOW_RAY_IMAGE_ID"),
             "ray_base": _required_environment("RAY_DORIS_SLOW_RAY_BASE_IMAGE_ID"),
         },
@@ -56,6 +55,7 @@ def write_result(path: Path) -> None:
         },
         "scenarios": [
             "be_failure",
+            "flight_all_backends",
             "logical_endpoint_tls",
             "mysql_all_workers",
             "ray_worker_retry",

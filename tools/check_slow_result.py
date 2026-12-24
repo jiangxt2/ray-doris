@@ -42,7 +42,7 @@ def verify_slow_result(path: Path, *, expected_commit: str, expected_run_id: int
         raise RuntimeError("slow result manifest is unreadable") from None
     if not isinstance(data, dict):
         raise RuntimeError("slow result manifest must contain a JSON object")
-    if type(data.get("schema_version")) is not int or data["schema_version"] != 2:
+    if type(data.get("schema_version")) is not int or data["schema_version"] != 3:
         raise RuntimeError("slow result manifest has an unsupported schema version")
 
     commit = _required_string(data, "commit_sha")
@@ -78,7 +78,7 @@ def verify_slow_result(path: Path, *, expected_commit: str, expected_run_id: int
         raise RuntimeError("slow result field 'parameters.stress_seconds' must equal 5")
 
     image_ids = _required_object(data, "image_ids")
-    for name in ("doris_be", "doris_fe", "flight_proxy", "ray", "ray_base"):
+    for name in ("doris_be", "doris_fe", "ray", "ray_base"):
         image_id = _required_string(image_ids, name)
         if _IMAGE_ID.fullmatch(image_id) is None:
             raise RuntimeError(f"slow result image id {name!r} is malformed")
@@ -105,6 +105,7 @@ def verify_slow_result(path: Path, *, expected_commit: str, expected_run_id: int
             raise RuntimeError(f"slow result topology field {name!r} must equal {expected}")
     expected_scenarios = [
         "be_failure",
+        "flight_all_backends",
         "logical_endpoint_tls",
         "mysql_all_workers",
         "ray_worker_retry",

@@ -9,15 +9,13 @@ x-ray-common: &ray-common
       RAY_BASE_IMAGE: "${RAY_BASE_IMAGE:-ray-doris-ray-base:2.59.0-py312}"
       UV_DEFAULT_INDEX: "${UV_DEFAULT_INDEX:-https://pypi.org/simple}"
   environment:
-    DORIS_HOST: flight-proxy
-    DORIS_MYSQL_PORT: "19030"
+    DORIS_HOST: fe
+    DORIS_MYSQL_PORT: "9030"
     DORIS_HTTPS_PORT: "18443"
-    DORIS_STREAM_LOAD_PORT: "18444"
     DORIS_STREAM_LOAD_FAULT_PORT: "18445"
     DORIS_STREAM_LOAD_REDIRECT_PORT: "18446"
     DORIS_STREAM_LOAD_HTTPS_FAULT_PORT: "18447"
-    DORIS_FLIGHT_PORT: "18070"
-    DORIS_FLIGHT_PROXY_STATS_URL: "http://flight-proxy:8404/stats;csv"
+    DORIS_FLIGHT_PORT: "8070"
     DORIS_TLS_CA: /tls/ca.pem
     RAY_DORIS_READER_PASSWORD: "${RAY_DORIS_READER_PASSWORD:?run.sh must provide the reader password}"
     RAY_DORIS_ROW_COUNT: "${RAY_DORIS_ROW_COUNT:-10000}"
@@ -27,7 +25,6 @@ x-ray-common: &ray-common
     RAY_DORIS_SLOW_RAY_IMAGE_ID: "${RAY_DORIS_SLOW_RAY_IMAGE_ID:-unknown}"
     RAY_DORIS_SLOW_DORIS_FE_IMAGE_ID: "${RAY_DORIS_SLOW_DORIS_FE_IMAGE_ID:-unknown}"
     RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID: "${RAY_DORIS_SLOW_DORIS_BE_IMAGE_ID:-unknown}"
-    RAY_DORIS_SLOW_FLIGHT_PROXY_IMAGE_ID: "${RAY_DORIS_SLOW_FLIGHT_PROXY_IMAGE_ID:-unknown}"
     RAY_DORIS_SLOW_RAY_BASE_IMAGE_ID: "${RAY_DORIS_SLOW_RAY_BASE_IMAGE_ID:-unknown}"
     RAY_DORIS_BE_MEMORY_LIMIT: "${RAY_DORIS_BE_MEMORY_LIMIT:-3g}"
     RAY_DORIS_STRESS_SECONDS: "${RAY_DORIS_STRESS_SECONDS:-5}"
@@ -82,6 +79,7 @@ services:
     networks:
       doris:
         ipv4_address: 10.253.0.2
+        aliases: [doris-ingress]
     environment:
       FE_SERVERS: fe1:10.253.0.2:9010
       FE_ID: "1"
@@ -164,28 +162,21 @@ services:
         soft: 200000
         hard: 200000
 
-  flight-proxy:
-    image: "${RAY_DORIS_FLIGHT_PROXY_IMAGE:-haproxy:3.4.7-alpine}"
-    hostname: flight-proxy
+  doris-https:
+    image: "${RAY_DORIS_RAY_IMAGE:-ray-doris-it-ray:local}"
+    network_mode: service:fe
     depends_on:
-      tls-init:
-        condition: service_completed_successfully
       fe:
         condition: service_healthy
-      be-1:
-        condition: service_started
-      be-2:
-        condition: service_started
-      be-3:
-        condition: service_started
-    networks:
-      doris:
-        ipv4_address: 10.253.0.6
-        aliases: [doris-ingress]
+    command: ["python", "/workspace/tests/slow_integration/_https_server.py"]
     volumes:
-      - ./docker/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
       - tls:/tls:ro
     mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 18443), 2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
   write-fault:
     <<: *ray-common
@@ -219,8 +210,8 @@ services:
         condition: service_started
       be-3:
         condition: service_started
-      flight-proxy:
-        condition: service_started
+      doris-https:
+        condition: service_healthy
       write-fault:
         condition: service_healthy
     networks:

@@ -95,8 +95,10 @@ RAY_DORIS_SLOW_PROFILE=core tests/slow_integration/run.sh
 ```
 
 The suite requires a Docker host with at least 16 GiB of available memory. Its default topology is
-one Ray head, three Ray workers, one Doris 4.0.6 FE, three Doris 4.0.6 BEs, and a production-style
-TLS and Flight ingress that exposes per-BE traffic counters. The functional profile loads 10,000
+one Ray head, three Ray workers, one Doris 4.0.6 FE, and three Doris 4.0.6 BEs. MySQL and Flight
+connect directly to Doris. A listener using the existing Ray test image serves HTTPS for query
+planning and Stream Load. The full profile counts Flight connections and response bytes on worker interfaces
+using Docker's default NET_RAW capability for root. The functional profile loads 10,000
 rows, executes a bounded Stream Load write across the three Ray workers with Doris readback, and
 runs repeated Flight reads for at least five seconds. The script pulls the digest-pinned
 Ray 2.59.0 base from Docker Hub when it is not cached, verifies the cached local

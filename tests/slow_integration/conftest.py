@@ -6,11 +6,7 @@ from collections.abc import Iterator
 import pytest
 import ray
 import ray.data
-from _cluster import (
-    SlowITConfig,
-    setup_tables,
-    wait_for_flight_proxy_backend_count,
-)
+from _cluster import SlowITConfig, setup_tables
 
 
 def _wait_for_ray_workers(
@@ -36,7 +32,6 @@ def slow_config() -> SlowITConfig:
 @pytest.fixture(scope="session", autouse=True)
 def distributed_cluster(slow_config: SlowITConfig) -> Iterator[None]:
     setup_tables(slow_config)
-    wait_for_flight_proxy_backend_count(slow_config, 3)
     ray.init(address="auto")
     try:
         ray.data.DataContext.get_current()

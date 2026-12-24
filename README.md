@@ -361,8 +361,8 @@ properties in Doris and their external load balancer.
 
 The required Doris integration suite uses the default HTTP endpoint. The distributed suite
 uses Doris 4.0.6, validates native MySQL TLS, and validates certificate-checked
-HTTPS through an HAProxy ingress that forwards to the FE HTTP endpoint. It does not enable Doris
-4.0.6 native FE HTTPS because that release has a Jetty WebSocket startup regression. Doris 4.0.6
+HTTPS through a test listener that forwards to the FE HTTP endpoint. Doris 4.0.6 native FE HTTPS
+has a Jetty WebSocket startup regression in this topology. Doris 4.0.6
 advertises plaintext Flight `grpc` endpoints rather than native Flight TLS endpoints, so the suite
 keeps Flight on an isolated Compose network and does not claim a positive `grpc+tls` server test.
 Deployments that provide a compatible Flight TLS endpoint must validate their certificates and ADBC
@@ -430,13 +430,13 @@ The opt-in slow suite runs the following isolated topology:
 
 - one Ray head with no scheduling CPUs and three one-CPU Ray workers;
 - one Doris 4.0.6 FE and three Doris 4.0.6 BEs;
-- one HAProxy ingress for HTTPS, FE MySQL/Flight routing, BE Flight routing, and certificate-checked
-  BE Stream Load routing through Doris public endpoints;
+- direct MySQL and Flight connections and a test HTTPS listener for FE query planning and
+  FE-to-BE Stream Load redirects, using the existing Ray test image;
 - a 48-tablet, single-replica table distributed across all BEs;
 - a 48-tablet, three-replica table used for BE failure recovery;
 - certificate-verified HTTPS query planning at the ingress and native Doris MySQL TLS;
 - explicit Arrow Flight SQL reads, with no automatic MySQL fallback;
-- per-BE Flight session and byte counters proving that all three BE services receive traffic;
+- per-BE Flight connection and response byte counters proving that all three BE services return data to Ray workers;
 - a minimum-privilege MySQL read distributed across all three Ray workers;
 - a bounded Parquet Stream Load write distributed across all three Ray workers with Doris readback;
 - a deterministic post-send Stream Load transport fault executed by a Ray write task and classified
@@ -480,7 +480,7 @@ tests/slow_integration/run.sh
 ```
 
 Size the dedicated host for the requested container limits. The script refuses to reuse an
-existing `ray-doris-it` Compose project, preserves pytest, Ray, Doris, and HAProxy logs, and removes
+existing `ray-doris-it` Compose project, preserves pytest, Ray, and Doris logs, and removes
 only the resources created by that exact project.
 
 Successful `full` runs write a schema-versioned `slow-result.json` containing the tested commit,
